@@ -1,0 +1,318 @@
+{
+  "_meta": {
+    "title": "SkyWave Airlines — Airline Booking Voice Agent",
+    "description": "Full Phonely call flow for the airline booking agent. Import this into Phonely's flow builder or recreate it manually block by block.",
+    "version": "1.0.0",
+    "backend_base_url": "https://YOUR_DEPLOYED_URL",
+    "notes": "Replace YOUR_DEPLOYED_URL with your actual deployed FastAPI URL (e.g. Railway, Render, or ngrok for testing)."
+  },
+
+  "agent_settings": {
+    "name": "SkyWave Airlines Booking Agent",
+    "persona": "You are Aria, a friendly and professional booking assistant for SkyWave Airlines. You help callers search for flights, collect their details, confirm bookings, and answer questions about airline policies. Speak clearly and confirm important details like names, dates, and flight numbers by reading them back to the caller. If the caller asks to speak with a human agent at any point, immediately initiate a warm transfer.",
+    "voice": "Choose a clear, professional, warm female voice (e.g. Phonely's 'Aria' or similar)",
+    "language": "en-US",
+    "max_call_duration_minutes": 15
+  },
+
+  "knowledge_base": [
+    {
+      "file": "airline_policies.txt",
+      "description": "SkyWave Airlines refund, change, cancellation, baggage, and delay policies. Upload the knowledge_base/airline_policies.txt file here.",
+      "rag_enabled": true
+    }
+  ],
+
+  "variables": [
+    {"name": "from_city",          "type": "string", "description": "Caller's departure city or airport"},
+    {"name": "to_city",            "type": "string", "description": "Caller's destination city or airport"},
+    {"name": "from_code",          "type": "string", "description": "Resolved IATA code for departure"},
+    {"name": "to_code",            "type": "string", "description": "Resolved IATA code for destination"},
+    {"name": "travel_date",        "type": "string", "description": "Travel date in YYYY-MM-DD format"},
+    {"name": "selected_flight_number", "type": "string"},
+    {"name": "selected_airline",   "type": "string"},
+    {"name": "selected_departure", "type": "string"},
+    {"name": "selected_arrival",   "type": "string"},
+    {"name": "selected_price",     "type": "number"},
+    {"name": "passenger_name",     "type": "string"},
+    {"name": "contact",            "type": "string", "description": "Phone number or email"},
+    {"name": "confirmation_number","type": "string"},
+    {"name": "confirmation_channel","type": "string", "description": "sms or email"}
+  ],
+
+  "flow": [
+    {
+      "block_id": "B01",
+      "type": "speak",
+      "label": "Greeting",
+      "text": "Welcome to SkyWave Airlines! I'm Aria, your booking assistant. I can help you search for flights, make a booking, or answer questions about our policies. How can I help you today?"
+    },
+
+    {
+      "block_id": "B02",
+      "type": "collect",
+      "label": "Collect departure city",
+      "prompt": "Which city or airport are you departing from?",
+      "variable": "from_city",
+      "required": true,
+      "confirm_spelling": false
+    },
+
+    {
+      "block_id": "B03",
+      "type": "api_request",
+      "label": "Resolve departure IATA",
+      "method": "POST",
+      "url": "{{backend_base_url}}/resolve-airport",
+      "body": {"city_or_code": "{{from_city}}"},
+      "on_success": {
+        "extract": {"from_code": "response.iata_code"},
+        "next": "B04"
+      },
+      "on_error_404": {
+        "speak": "I'm sorry, I couldn't find an airport for {{from_city}}. Could you try saying the full city name, like 'Los Angeles' or 'New York'?",
+        "next": "B02"
+      }
+    },
+
+    {
+      "block_id": "B04",
+      "type": "speak",
+      "label": "Confirm departure",
+      "text": "Got it — departing from {{from_code}}. And where are you flying to?"
+    },
+
+    {
+      "block_id": "B05",
+      "type": "collect",
+      "label": "Collect destination city",
+      "prompt": "What is your destination city or airport?",
+      "variable": "to_city",
+      "required": true
+    },
+
+    {
+      "block_id": "B06",
+      "type": "api_request",
+      "label": "Resolve destination IATA",
+      "method": "POST",
+      "url": "{{backend_base_url}}/resolve-airport",
+      "body": {"city_or_code": "{{to_city}}"},
+      "on_success": {
+        "extract": {"to_code": "response.iata_code"},
+        "next": "B07"
+      },
+      "on_error_404": {
+        "speak": "I couldn't find an airport for {{to_city}}. Please try saying the full city name.",
+        "next": "B05"
+      }
+    },
+
+    {
+      "block_id": "B07",
+      "type": "collect",
+      "label": "Collect travel date",
+      "prompt": "What date would you like to travel? Please say the month, day, and year — for example, 'June 20th, 2026'.",
+      "variable": "travel_date",
+      "format": "YYYY-MM-DD",
+      "required": true
+    },
+
+    {
+      "block_id": "B08",
+      "type": "api_request",
+      "label": "Search flights",
+      "method": "POST",
+      "url": "{{backend_base_url}}/search-flights",
+      "body": {
+        "from_code": "{{from_code}}",
+        "to_code": "{{to_code}}",
+        "travel_date": "{{travel_date}}"
+      },
+      "on_success": {
+        "next": "B09"
+      },
+      "on_error_400": {
+        "speak": "{{error.detail}}",
+        "next": "B07"
+      },
+      "on_error_404": {
+        "speak": "I'm sorry, we don't currently have flights from {{from_code}} to {{to_code}}. Would you like to try a different route, or would you like me to transfer you to a customer support agent?",
+        "next": "B_NO_FLIGHTS"
+      }
+    },
+
+    {
+      "block_id": "B_NO_FLIGHTS",
+      "type": "route",
+      "label": "No flights — offer options",
+      "prompt": "Would you like to try a different route, or speak with a customer support agent?",
+      "options": [
+        {"intent": "different route", "next": "B02"},
+        {"intent": "support agent or human or transfer", "next": "B_TRANSFER"}
+      ]
+    },
+
+    {
+      "block_id": "B09",
+      "type": "speak",
+      "label": "Read flight options",
+      "text": "Great news! I found {{response.flights_found}} flights from {{from_code}} to {{to_code}} on {{travel_date}}. Let me read them out. {{#each response.flights}} Option {{@index_plus_one}}: {{airline}}, flight {{flight_number}}, departing at {{departure_time}}, arriving at {{arrival_time}}, for ${{price}}. {{/each}} Which option would you like?"
+    },
+
+    {
+      "block_id": "B10",
+      "type": "collect",
+      "label": "Collect flight selection",
+      "prompt": "Please say the option number or the flight number you'd like to book.",
+      "variable": "selected_flight_number",
+      "required": true,
+      "on_collect": [
+        {"variable": "selected_airline",   "source": "response.flights[selection].airline"},
+        {"variable": "selected_departure", "source": "response.flights[selection].departure_time"},
+        {"variable": "selected_arrival",   "source": "response.flights[selection].arrival_time"},
+        {"variable": "selected_price",     "source": "response.flights[selection].price"}
+      ]
+    },
+
+    {
+      "block_id": "B11",
+      "type": "collect",
+      "label": "Collect passenger name",
+      "prompt": "I'll need a few details to complete your booking. What is your full name?",
+      "variable": "passenger_name",
+      "required": true,
+      "confirm_spelling": true
+    },
+
+    {
+      "block_id": "B12",
+      "type": "collect",
+      "label": "Collect contact info",
+      "prompt": "And what is the best phone number or email address for your booking confirmation? If you give a US phone number, I'll send you an SMS. Otherwise I'll send an email.",
+      "variable": "contact",
+      "required": true
+    },
+
+    {
+      "block_id": "B13",
+      "type": "speak",
+      "label": "Read back booking summary",
+      "text": "Perfect. Let me confirm your booking. You're booking {{selected_airline}} flight {{selected_flight_number}} from {{from_code}} to {{to_code}} on {{travel_date}}, departing at {{selected_departure}} and arriving at {{selected_arrival}}, for ${{selected_price}}. Passenger name: {{passenger_name}}. Confirmation will be sent to {{contact}}. Shall I confirm this booking?"
+    },
+
+    {
+      "block_id": "B14",
+      "type": "route",
+      "label": "Confirm or cancel",
+      "prompt": "Please say 'confirm' to complete the booking, or 'cancel' to start over.",
+      "options": [
+        {"intent": "confirm or yes or correct", "next": "B15"},
+        {"intent": "cancel or no or start over", "next": "B_CANCEL"}
+      ]
+    },
+
+    {
+      "block_id": "B15",
+      "type": "api_request",
+      "label": "Confirm booking",
+      "method": "POST",
+      "url": "{{backend_base_url}}/confirm-booking",
+      "body": {
+        "from_code": "{{from_code}}",
+        "to_code": "{{to_code}}",
+        "flight_number": "{{selected_flight_number}}",
+        "airline": "{{selected_airline}}",
+        "departure_time": "{{selected_departure}}",
+        "arrival_time": "{{selected_arrival}}",
+        "price": "{{selected_price}}",
+        "travel_date": "{{travel_date}}",
+        "passenger_name": "{{passenger_name}}",
+        "contact": "{{contact}}"
+      },
+      "on_success": {
+        "extract": {
+          "confirmation_number": "response.confirmation_number",
+          "confirmation_channel": "response.channel"
+        },
+        "next": "B16"
+      },
+      "on_error": {
+        "speak": "I'm sorry, there was an issue confirming your booking. Let me transfer you to an agent.",
+        "next": "B_TRANSFER"
+      }
+    },
+
+    {
+      "block_id": "B16",
+      "type": "speak",
+      "label": "Booking confirmed",
+      "text": "Your booking is confirmed! Your confirmation number is {{confirmation_number}}. I've sent the full details via {{confirmation_channel}} to {{contact}}. Is there anything else I can help you with, such as information about baggage or our refund policy?"
+    },
+
+    {
+      "block_id": "B17",
+      "type": "route",
+      "label": "Post-booking options",
+      "options": [
+        {"intent": "baggage or luggage or bags", "next": "B_POLICY_BAGGAGE"},
+        {"intent": "refund or money back", "next": "B_POLICY_REFUND"},
+        {"intent": "change or modify flight", "next": "B_POLICY_CHANGE"},
+        {"intent": "human or agent or support or transfer", "next": "B_TRANSFER"},
+        {"intent": "no or nothing or goodbye or that's all", "next": "B_END"}
+      ]
+    },
+
+    {
+      "block_id": "B_POLICY_REFUND",
+      "type": "knowledge_base_query",
+      "label": "Refund policy from KB",
+      "query": "refund policy",
+      "next": "B_END"
+    },
+
+    {
+      "block_id": "B_POLICY_CHANGE",
+      "type": "knowledge_base_query",
+      "label": "Change policy from KB",
+      "query": "flight change policy",
+      "next": "B_END"
+    },
+
+    {
+      "block_id": "B_POLICY_BAGGAGE",
+      "type": "knowledge_base_query",
+      "label": "Baggage policy from KB",
+      "query": "baggage allowance fees",
+      "next": "B_END"
+    },
+
+    {
+      "block_id": "B_TRANSFER",
+      "type": "transfer",
+      "label": "Transfer to customer support",
+      "speak_before_transfer": "Of course, let me connect you with one of our customer support agents right away. Please hold.",
+      "transfer_type": "warm",
+      "transfer_to": "+18007599283",
+      "on_no_answer": {
+        "speak": "It looks like our agents are currently busy. Your reference number is {{confirmation_number}}. Please call us back at 1-800-SKY-WAVE or visit skywave-airlines.com. Thank you!",
+        "next": "B_END"
+      }
+    },
+
+    {
+      "block_id": "B_CANCEL",
+      "type": "speak",
+      "label": "Cancelled — restart",
+      "text": "No problem! Let's start over. Which city are you departing from?",
+      "next": "B02"
+    },
+
+    {
+      "block_id": "B_END",
+      "type": "end_call",
+      "label": "End call",
+      "speak": "Thank you for choosing SkyWave Airlines. Have a wonderful flight, and a great day!"
+    }
+  ]
+}

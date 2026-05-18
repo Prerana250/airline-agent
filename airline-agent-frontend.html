@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SkyWave Airlines — AI Booking Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink: #0a0a0f;
+  --paper: #f5f0e8;
+  --paper2: #ede8df;
+  --gold: #c9a84c;
+  --gold-light: #e8d5a0;
+  --sky: #1a3a5c;
+  --sky-mid: #2d6a9f;
+  --sky-light: #d4e8f7;
+  --teal: #0e6655;
+  --teal-light: #d5f0ea;
+  --coral: #c0392b;
+  --coral-light: #fce8e6;
+  --muted: #8a8070;
+  --border: #d4ccc0;
+}
+
+html, body {
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Outfit', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Grain overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.4;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  min-height: 100vh;
+}
+
+/* ── LEFT PANEL ── */
+.left {
+  background: var(--sky);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  padding: 2.5rem 2rem;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.logo-area {
+  margin-bottom: 2.5rem;
+}
+
+.logo-mark {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--gold);
+  line-height: 1;
+  letter-spacing: -0.5px;
+}
+
+.logo-mark em {
+  font-style: italic;
+  color: #fff;
+}
+
+.logo-sub {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+  margin-top: 4px;
+}
+
+.divider {
+  height: 1px;
+  background: rgba(255,255,255,0.12);
+  margin: 1.5rem 0;
+}
+
+.section-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.35);
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+/* Flight summary card */
+.flight-summary {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 1rem;
+  display: none;
+}
+
+.flight-summary.visible { display: block; }
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  margin-bottom: 6px;
+  color: rgba(255,255,255,0.6);
+}
+
+.summary-row strong {
+  color: #fff;
+  font-weight: 500;
+}
+
+.summary-route {
+  font-family: 'DM Mono', monospace;
+  font-size: 22px;
+  color: var(--gold);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.confirm-badge {
+  background: var(--teal);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  display: none;
+}
+
+.confirm-badge.visible { display: block; }
+
+.confirm-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 18px;
+  color: #fff;
+  letter-spacing: 0.12em;
+  font-weight: 500;
+}
+
+.confirm-label {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 4px;
+}
+
+/* Progress steps */
+.steps { display: flex; flex-direction: column; gap: 6px; }
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.step.active { background: rgba(201,168,76,0.15); }
+.step.done { background: rgba(14,102,85,0.2); }
+
+.step-dot {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  flex-shrink: 0;
+  color: rgba(255,255,255,0.4);
+  transition: all 0.3s;
+}
+
+.step.active .step-dot {
+  border-color: var(--gold);
+  background: rgba(201,168,76,0.2);
+  color: var(--gold);
+}
+
+.step.done .step-dot {
+  border-color: #2ecc71;
+  background: rgba(46,204,113,0.2);
+  color: #2ecc71;
+}
+
+.step-name {
+  font-size: 12.5px;
+  color: rgba(255,255,255,0.4);
+  transition: color 0.2s;
+}
+
+.step.active .step-name { color: rgba(255,255,255,0.9); font-weight: 500; }
+.step.done .step-name { color: rgba(255,255,255,0.6); }
+
+/* Edge case buttons */
+.edge-btns { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+
+.edge-btn {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: rgba(255,255,255,0.5);
+  font-family: 'Outfit', sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.edge-btn:hover {
+  background: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.85);
+  border-color: rgba(255,255,255,0.2);
+}
+
+.edge-icon { font-size: 14px; }
+
+/* ── RIGHT PANEL ── */
+.right {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.topbar {
+  padding: 1.5rem 2.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.topbar-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.topbar-title span { font-style: italic; color: var(--sky-mid); }
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--paper2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 5px 14px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #e74c3c;
+  transition: background 0.3s;
+}
+
+.status-dot.connected { background: #27ae60; animation: pulse 2s infinite; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* Chat */
+.chat-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.msg {
+  display: flex;
+  gap: 12px;
+  animation: msgIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.msg.user { flex-direction: row-reverse; }
+
+.avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.avatar.bot {
+  background: var(--sky);
+  color: var(--gold);
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+}
+
+.avatar.user {
+  background: var(--paper2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.bubble {
+  max-width: 72%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+
+.msg.user .bubble {
+  background: var(--sky);
+  color: #fff;
+  border-color: var(--sky);
+  border-radius: 16px 4px 16px 16px;
+}
+
+.msg.bot .bubble {
+  border-radius: 4px 16px 16px 16px;
+}
+
+/* Flight option cards */
+.flights-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.f-card {
+  background: var(--paper);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  transition: all 0.2s;
+}
+
+.f-card:hover { border-color: var(--sky-mid); background: var(--sky-light); transform: translateX(3px); }
+.f-card.selected { border-color: var(--sky); background: var(--sky-light); }
+
+.f-airline { font-weight: 600; font-size: 13px; color: var(--sky); }
+.f-num { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+.f-times { font-size: 12.5px; color: var(--ink); margin-top: 2px; }
+.f-price {
+  font-family: 'DM Mono', monospace;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--sky);
+  align-self: center;
+}
+
+.f-seats { font-size: 11px; color: var(--muted); text-align: right; margin-top: 2px; }
+
+/* Confirmation card */
+.confirm-card {
+  background: var(--teal-light);
+  border: 1.5px solid var(--teal);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-top: 10px;
+}
+
+.confirm-card .cnumber {
+  font-family: 'DM Mono', monospace;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--teal);
+  letter-spacing: 0.1em;
+}
+
+.confirm-card .clabel {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--teal);
+  opacity: 0.6;
+  margin-bottom: 4px;
+}
+
+.confirm-card .cdetails {
+  font-size: 13px;
+  color: var(--teal);
+  margin-top: 10px;
+  line-height: 2;
+  opacity: 0.85;
+}
+
+/* Error / transfer cards */
+.err-card {
+  background: var(--coral-light);
+  border: 1.5px solid var(--coral);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--coral);
+  line-height: 1.6;
+}
+
+.transfer-card {
+  background: #fef9ec;
+  border: 1.5px solid var(--gold);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #7d6014;
+  line-height: 1.6;
+}
+
+.policy-card {
+  background: var(--paper2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.8;
+}
+
+.policy-card h4 {
+  font-family: 'Playfair Display', serif;
+  font-size: 15px;
+  margin-bottom: 6px;
+  color: var(--sky);
+}
+
+/* API badge */
+.api-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--paper2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.api-badge.success { border-color: #27ae60; color: #27ae60; background: #f0faf4; }
+.api-badge.error { border-color: var(--coral); color: var(--coral); background: var(--coral-light); }
+
+/* Typing */
+.typing { display: flex; gap: 5px; align-items: center; padding: 4px 0; }
+.typing span {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--border);
+  animation: bop 1.2s ease-in-out infinite;
+}
+.typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes bop {
+  0%, 80%, 100% { transform: translateY(0); background: var(--border); }
+  40% { transform: translateY(-6px); background: var(--sky-mid); }
+}
+
+/* Suggestions */
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0.5rem 2.5rem 0;
+}
+
+.sug {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  cursor: pointer;
+  font-family: 'Outfit', sans-serif;
+  color: var(--sky);
+  font-weight: 500;
+  transition: all 0.18s;
+}
+
+.sug:hover { background: var(--sky); color: #fff; border-color: var(--sky); transform: translateY(-1px); }
+
+/* Input area */
+.input-wrap {
+  padding: 1.25rem 2.5rem 1.5rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--paper);
+}
+
+.msg-input {
+  flex: 1;
+  padding: 11px 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 24px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 14px;
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.msg-input:focus {
+  border-color: var(--sky-mid);
+  box-shadow: 0 0 0 3px rgba(45,106,159,0.1);
+}
+
+.msg-input::placeholder { color: #bbb; }
+
+.send-btn {
+  width: 42px; height: 42px;
+  background: var(--sky);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.send-btn:hover { background: var(--sky-mid); transform: scale(1.05); }
+.send-btn svg { width: 16px; height: 16px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* IATA chip */
+.iata {
+  display: inline-block;
+  background: var(--sky);
+  color: var(--gold);
+  border-radius: 4px;
+  padding: 1px 7px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  margin: 0 2px;
+}
+
+/* Loading state */
+.loading-overlay {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.loading-overlay.show { display: flex; }
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--sky-mid);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 768px) {
+  .layout { grid-template-columns: 1fr; }
+  .left { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- LEFT SIDEBAR -->
+  <aside class="left">
+    <div class="logo-area">
+      <div class="logo-mark">Sky<em>Wave</em></div>
+      <div class="logo-sub">Airlines · AI Booking Agent</div>
+    </div>
+
+    <div class="section-label">Booking Progress</div>
+    <div class="steps" id="steps">
+      <div class="step active" id="s0"><div class="step-dot">1</div><div class="step-name">Resolve airports</div></div>
+      <div class="step" id="s1"><div class="step-dot">2</div><div class="step-name">Find flights</div></div>
+      <div class="step" id="s2"><div class="step-dot">3</div><div class="step-name">Passenger details</div></div>
+      <div class="step" id="s3"><div class="step-dot">4</div><div class="step-name">Confirm booking</div></div>
+      <div class="step" id="s4"><div class="step-dot">5</div><div class="step-name">Send confirmation</div></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="flight-summary" id="flight-summary">
+      <div class="section-label">Selected Flight</div>
+      <div class="summary-route" id="sum-route">—</div>
+      <div class="summary-row"><span>Flight</span><strong id="sum-flight">—</strong></div>
+      <div class="summary-row"><span>Date</span><strong id="sum-date">—</strong></div>
+      <div class="summary-row"><span>Price</span><strong id="sum-price">—</strong></div>
+      <div class="confirm-badge" id="confirm-badge">
+        <div class="confirm-label">Confirmation</div>
+        <div class="confirm-num" id="confirm-num">—</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-label">Test Edge Cases</div>
+    <div class="edge-btns">
+      <button class="edge-btn" onclick="triggerEdge('noflights')"><span class="edge-icon">✈️</span> No flights: AAL → YVR</button>
+      <button class="edge-btn" onclick="triggerEdge('baddate')"><span class="edge-icon">📅</span> Invalid date</button>
+      <button class="edge-btn" onclick="triggerEdge('transfer')"><span class="edge-icon">🎧</span> Transfer to support</button>
+      <button class="edge-btn" onclick="triggerEdge('refund')"><span class="edge-icon">💳</span> Refund policy</button>
+      <button class="edge-btn" onclick="resetAll()"><span class="edge-icon">↺</span> Reset</button>
+    </div>
+  </aside>
+
+  <!-- RIGHT MAIN -->
+  <main class="right">
+    <div class="topbar">
+      <div class="topbar-title">Booking <span>Assistant</span></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <div class="loading-overlay" id="loading"><div class="spinner"></div> Calling API…</div>
+        <div class="status-pill">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">Connecting…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-scroll" id="chat"></div>
+    <div class="suggestions" id="sugs"></div>
+    <div class="input-wrap">
+      <input class="msg-input" id="inp" type="text" placeholder="Type a city, date, or question…" autocomplete="off"/>
+      <button class="send-btn" onclick="send()" aria-label="Send">
+        <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  </main>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+
+// ── State ──────────────────────────────────────────────────────────────────────
+let state = {
+  step: 'from',        // from | to | date | pickFlight | name | contact | confirm | done
+  fromRaw: '', toRaw: '',
+  fromCode: '', toCode: '',
+  date: '',
+  flights: [],
+  selectedFlight: null,
+  name: '',
+  contact: '',
+  confirmNum: '',
+};
+
+// ── API helpers ────────────────────────────────────────────────────────────────
+async function apiPost(path, body) {
+  showLoading(true);
+  try {
+    const r = await fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await r.json();
+    showLoading(false);
+    return { ok: r.ok, status: r.status, data };
+  } catch(e) {
+    showLoading(false);
+    return { ok: false, status: 0, data: { detail: 'Cannot reach backend at ' + API + '. Make sure uvicorn is running on port 8000.' } };
+  }
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    if (r.ok) {
+      document.getElementById('status-dot').className = 'status-dot connected';
+      document.getElementById('status-text').textContent = 'Backend connected';
+    } else throw new Error();
+  } catch {
+    document.getElementById('status-dot').className = 'status-dot';
+    document.getElementById('status-text').textContent = 'Backend offline';
+  }
+}
+
+// ── UI helpers ─────────────────────────────────────────────────────────────────
+function showLoading(v) {
+  document.getElementById('loading').className = 'loading-overlay' + (v ? ' show' : '');
+}
+
+function setStep(n) {
+  for (let i = 0; i < 5; i++) {
+    const el = document.getElementById('s' + i);
+    const dot = el.querySelector('.step-dot');
+    if (i < n) {
+      el.className = 'step done';
+      dot.textContent = '✓';
+    } else if (i === n) {
+      el.className = 'step active';
+      dot.textContent = i + 1;
+    } else {
+      el.className = 'step';
+      dot.textContent = i + 1;
+    }
+  }
+}
+
+function addMsg(role, html) {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + role;
+  const av = document.createElement('div');
+  av.className = 'avatar ' + role;
+  av.textContent = role === 'bot' ? 'A' : 'You';
+  const bub = document.createElement('div');
+  bub.className = 'bubble';
+  bub.innerHTML = html;
+  wrap.appendChild(av);
+  wrap.appendChild(bub);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addTyping() {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot'; wrap.id = 'typing';
+  wrap.innerHTML = '<div class="avatar bot">A</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function removeTyping() { document.getElementById('typing')?.remove(); }
+
+function botSay(html, delay = 500) {
+  addTyping();
+  return new Promise(res => setTimeout(() => { removeTyping(); addMsg('bot', html); res(); }, delay));
+}
+
+function apiBadge(label, ok) {
+  return `<div class="api-badge ${ok ? 'success' : 'error'}">⬢ ${label}</div>`;
+}
+
+function iata(code) { return `<span class="iata">${code}</span>`; }
+
+function setSugs(arr) {
+  const el = document.getElementById('sugs');
+  el.innerHTML = '';
+  arr.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'sug'; b.textContent = s;
+    b.onclick = () => processInput(s);
+    el.appendChild(b);
+  });
+}
+
+function clearSugs() { document.getElementById('sugs').innerHTML = ''; }
+
+function updateSidebar() {
+  const s = state;
+  if (s.selectedFlight) {
+    const el = document.getElementById('flight-summary');
+    el.className = 'flight-summary visible';
+    document.getElementById('sum-route').textContent = `${s.fromCode} → ${s.toCode}`;
+    document.getElementById('sum-flight').textContent = `${s.selectedFlight.airline} ${s.selectedFlight.flight_number}`;
+    document.getElementById('sum-date').textContent = s.date;
+    document.getElementById('sum-price').textContent = `$${s.selectedFlight.price}`;
+  }
+  if (s.confirmNum) {
+    document.getElementById('confirm-badge').className = 'confirm-badge visible';
+    document.getElementById('confirm-num').textContent = s.confirmNum;
+  }
+}
+
+// ── Flow logic ─────────────────────────────────────────────────────────────────
+async function processInput(raw) {
+  if (!raw.trim()) return;
+  clearSugs();
+
+  // Intercept global intents
+  const lo = raw.toLowerCase();
+  if (lo.includes('transfer') || lo.includes('human') || lo.includes('agent') || lo.includes('support')) {
+    addMsg('user', raw);
+    await botSay(`Of course — connecting you now.<div class="transfer-card">🎧 <strong>Transferring to Customer Support</strong><br>Please hold. Estimated wait: <strong>2–3 minutes</strong>.<br><br>📞 Direct line: <strong>1-800-SKY-WAVE</strong> (24/7)</div>`);
+    return;
+  }
+  if (lo.includes('refund') || lo.includes('money back')) { addMsg('user', raw); await fetchPolicy('refund'); return; }
+  if ((lo.includes('change') || lo.includes('modify')) && lo.includes('flight')) { addMsg('user', raw); await fetchPolicy('change'); return; }
+  if (lo.includes('baggage') || lo.includes('luggage') || lo.includes('bag')) { addMsg('user', raw); await fetchPolicy('baggage'); return; }
+  if (lo.includes('cancel')) { addMsg('user', raw); await fetchPolicy('cancellation'); return; }
+
+  addMsg('user', raw);
+
+  if (state.step === 'from') await handleFrom(raw);
+  else if (state.step === 'to') await handleTo(raw);
+  else if (state.step === 'date') await handleDate(raw);
+  else if (state.step === 'name') await handleName(raw);
+  else if (state.step === 'contact') await handleContact(raw);
+  else if (state.step === 'confirm') await handleConfirm(raw);
+  else if (state.step === 'done' || lo.includes('start over') || lo.includes('another')) { resetAll(); }
+}
+
+async function handleFrom(val) {
+  const res = await apiPost('/resolve-airport', { city_or_code: val });
+  if (res.ok) {
+    state.fromCode = res.data.iata_code;
+    state.fromRaw = val;
+    state.step = 'to';
+    setStep(0);
+    await botSay(`${apiBadge('POST /resolve-airport', true)}Departing from ${iata(res.data.iata_code)}. Where are you flying <strong>to</strong>?`);
+    setSugs(['New York', 'London', 'Tokyo', 'Miami', 'Vancouver']);
+  } else {
+    await botSay(`${apiBadge('POST /resolve-airport', false)}<div class="err-card">⚠️ ${res.data.detail}</div>Try a city name like <strong>"Los Angeles"</strong> or an airport code like <strong>"LAX"</strong>.`);
+    setSugs(['Los Angeles', 'New York', 'San Francisco', 'Chicago', 'Seattle']);
+  }
+}
+
+async function handleTo(val) {
+  const res = await apiPost('/resolve-airport', { city_or_code: val });
+  if (res.ok) {
+    state.toCode = res.data.iata_code;
+    state.toRaw = val;
+    state.step = 'date';
+    setStep(1);
+    await botSay(`${apiBadge('POST /resolve-airport', true)}Flying ${iata(state.fromCode)} → ${iata(res.data.iata_code)}. What's your <strong>travel date</strong>?`);
+    const dates = getNextDates();
+    setSugs(dates);
+  } else {
+    await botSay(`${apiBadge('POST /resolve-airport', false)}<div class="err-card">⚠️ ${res.data.detail}</div>`);
+  }
+}
+
+async function handleDate(val) {
+  // Normalize date input
+  const parsed = new Date(val);
+  let isoDate = val;
+  if (!isNaN(parsed)) {
+    isoDate = parsed.toISOString().split('T')[0];
+  }
+  const res = await apiPost('/search-flights', { from_code: state.fromCode, to_code: state.toCode, travel_date: isoDate });
+  if (res.ok) {
+    state.flights = res.data.flights;
+    state.date = isoDate;
+    state.step = 'pickFlight';
+    setStep(1);
+    let html = `${apiBadge('POST /search-flights', true)}Found <strong>${res.data.flights_found} flights</strong> from ${iata(state.fromCode)} to ${iata(state.toCode)} on <strong>${isoDate}</strong>. Pick one:<div class="flights-grid">`;
+    res.data.flights.forEach((f, i) => {
+      html += `<div class="f-card" onclick="pickFlight(${i})" id="fc${i}">
+        <div>
+          <div class="f-airline">${f.airline}</div>
+          <div class="f-num">${f.flight_number} &nbsp;·&nbsp; ${f.departure_time} → ${f.arrival_time} &nbsp;·&nbsp; ${f.duration_approx}</div>
+        </div>
+        <div>
+          <div class="f-price">$${f.price}</div>
+          <div class="f-seats">${f.seats_available} seats left</div>
+        </div>
+      </div>`;
+    });
+    html += '</div>';
+    await botSay(html, 700);
+  } else {
+    await botSay(`${apiBadge('POST /search-flights', false)}<div class="err-card">⚠️ ${res.data.detail}</div>`);
+    if (res.status === 404) {
+      setSugs(['Try a different route', 'Transfer to support']);
+      state.step = 'from';
+    } else {
+      setSugs(getNextDates());
+    }
+  }
+}
+
+async function pickFlight(i) {
+  if (state.step !== 'pickFlight') return;
+  document.querySelectorAll('.f-card').forEach((c, idx) => {
+    c.className = 'f-card' + (idx === i ? ' selected' : '');
+  });
+  state.selectedFlight = state.flights[i];
+  state.step = 'name';
+  setStep(2);
+  updateSidebar();
+  const f = state.flights[i];
+  addMsg('user', `${f.airline} ${f.flight_number} — $${f.price}`);
+  await botSay(`Great choice! I just need a couple of details.<br><br>What is your <strong>full name</strong>?`, 400);
+}
+
+async function handleName(val) {
+  if (val.trim().split(' ').length < 2) {
+    await botSay(`Please provide your full name — first and last name.`);
+    return;
+  }
+  state.name = val.trim();
+  state.step = 'contact';
+  setStep(3);
+  await botSay(`Thanks, <strong>${val.split(' ')[0]}</strong>! What's your <strong>phone number or email</strong> for the confirmation?<br><small style="color:#999">US phone → SMS &nbsp;·&nbsp; Email → email confirmation</small>`);
+}
+
+async function handleContact(val) {
+  state.contact = val.trim();
+  const f = state.selectedFlight;
+  state.step = 'confirm';
+  setStep(3);
+  await botSay(`Here's your booking summary — shall I confirm?
+    <div style="margin-top:12px;background:var(--paper2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:13px;line-height:2.1;">
+      ✈️ &nbsp;<strong>${f.airline} ${f.flight_number}</strong><br>
+      📍 &nbsp;${iata(state.fromCode)} ${f.departure_time} → ${iata(state.toCode)} ${f.arrival_time}<br>
+      📅 &nbsp;${state.date}<br>
+      👤 &nbsp;${state.name}<br>
+      📬 &nbsp;${val}<br>
+      💳 &nbsp;<strong>$${f.price}</strong>
+    </div>`, 600);
+  setSugs(['✅ Confirm booking', '✏️ Start over']);
+}
+
+async function handleConfirm(val) {
+  const lo = val.toLowerCase();
+  if (lo.includes('confirm') || lo === 'yes' || lo === 'y' || lo.includes('✅')) {
+    const f = state.selectedFlight;
+    const res = await apiPost('/confirm-booking', {
+      from_code: state.fromCode,
+      to_code: state.toCode,
+      flight_number: f.flight_number,
+      airline: f.airline,
+      departure_time: f.departure_time,
+      arrival_time: f.arrival_time,
+      price: f.price,
+      travel_date: state.date,
+      passenger_name: state.name,
+      contact: state.contact
+    });
+    if (res.ok) {
+      state.confirmNum = res.data.confirmation_number;
+      state.step = 'done';
+      setStep(5);
+      updateSidebar();
+      await botSay(`${apiBadge('POST /confirm-booking', true)}🎉 Booking confirmed! Details sent via <strong>${res.data.channel.toUpperCase()}</strong> to <strong>${state.contact}</strong>.
+        <div class="confirm-card">
+          <div class="clabel">Confirmation number</div>
+          <div class="cnumber">${res.data.confirmation_number}</div>
+          <div class="cdetails">
+            ✈️ ${f.airline} ${f.flight_number}<br>
+            📍 ${state.fromCode} ${f.departure_time} → ${state.toCode} ${f.arrival_time}<br>
+            📅 ${state.date}<br>
+            👤 ${state.name}<br>
+            💳 $${f.price}
+          </div>
+        </div>`, 800);
+      setSugs(['Book another flight']);
+    } else {
+      await botSay(`${apiBadge('POST /confirm-booking', false)}<div class="err-card">⚠️ ${res.data.detail}</div>`);
+    }
+  } else {
+    await botSay(`No problem! Let's start fresh.`);
+    resetAll();
+  }
+}
+
+async function fetchPolicy(topic) {
+  const res = await apiPost('/policy', { topic });
+  if (res.ok) {
+    await botSay(`${apiBadge('POST /policy', true)}<div class="policy-card"><h4>${res.data.policy.title}</h4>${res.data.policy.summary}</div>`);
+  } else {
+    await botSay(`${apiBadge('POST /policy', false)}<div class="err-card">⚠️ ${res.data.detail}</div>`);
+  }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+function getNextDates() {
+  const dates = [];
+  const d = new Date();
+  for (let i = 3; i <= 21; i += 6) {
+    const nd = new Date(d);
+    nd.setDate(d.getDate() + i);
+    dates.push(nd.toISOString().split('T')[0]);
+  }
+  return dates;
+}
+
+// ── Edge cases ─────────────────────────────────────────────────────────────────
+async function triggerEdge(type) {
+  resetAll(false);
+  if (type === 'noflights') {
+    setTimeout(() => processInput('Aalborg'), 300);
+    setTimeout(() => processInput('Vancouver'), 1800);
+    setTimeout(() => processInput(getNextDates()[0]), 3500);
+  } else if (type === 'baddate') {
+    state.step = 'date'; state.fromCode = 'LAX'; state.toCode = 'JFK';
+    await botSay(`Flying ${iata('LAX')} → ${iata('JFK')}. What's your travel date?`);
+    setTimeout(() => processInput('2020-01-01'), 600);
+  } else if (type === 'transfer') {
+    await botSay(`Welcome to SkyWave! How can I help you today?`);
+    setSugs(['Los Angeles', 'New York', 'I want to speak to a human']);
+    setTimeout(() => processInput('I want to speak to a human agent'), 800);
+  } else if (type === 'refund') {
+    await botSay(`Welcome to SkyWave! How can I help you?`);
+    setTimeout(() => processInput('What is your refund policy?'), 600);
+  }
+}
+
+function resetAll(greet = true) {
+  state = { step: 'from', fromRaw:'', toRaw:'', fromCode:'', toCode:'', date:'', flights:[], selectedFlight:null, name:'', contact:'', confirmNum:'' };
+  setStep(0);
+  clearSugs();
+  document.getElementById('chat').innerHTML = '';
+  document.getElementById('flight-summary').className = 'flight-summary';
+  document.getElementById('confirm-badge').className = 'confirm-badge';
+  if (greet) {
+    botSay(`Welcome to <strong>SkyWave Airlines</strong> ✈️<br>I'm your AI booking assistant. Where are you flying <strong>from</strong>?`)
+      .then(() => setSugs(['Los Angeles', 'New York', 'San Francisco', 'Chicago', 'Seattle']));
+  }
+}
+
+function send() {
+  const inp = document.getElementById('inp');
+  const val = inp.value.trim();
+  if (!val) return;
+  inp.value = '';
+  processInput(val);
+}
+
+document.getElementById('inp').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+checkHealth();
+setInterval(checkHealth, 10000);
+resetAll();
+</script>
+</body>
+</html>
